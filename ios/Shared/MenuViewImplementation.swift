@@ -71,8 +71,38 @@ public class MenuViewImplementation: UIButton {
             return self.menu
         }
     }
-    
+
+    private var keepsButtonInScrollView: Bool {
+        guard #available(iOS 26.0, *), showsMenuAsPrimaryAction else { return false }
+        return sequence(first: self as UIView, next: { $0.superview }).contains { $0 is UIScrollView }
+    }
+
+    public override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        previewForHighlightingMenuWithConfiguration configuration: UIContextMenuConfiguration
+    ) -> UITargetedPreview? {
+        guard keepsButtonInScrollView, window != nil else {
+            return super.contextMenuInteraction(interaction, previewForHighlightingMenuWithConfiguration: configuration)
+        }
+
+        // UIKit hides the preview's source until dismissal finishes. Give it a clear
+        // stand-in so the real button can scroll even if the menu closes mid-animation.
+        let parameters = UIPreviewParameters()
+        parameters.backgroundColor = .clear
+        let target = UIPreviewTarget(container: self, center: CGPoint(x: bounds.midX, y: bounds.midY))
+        return UITargetedPreview(view: UIView(frame: bounds), parameters: parameters, target: target)
+    }
+
+    public override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        previewForDismissingMenuWithConfiguration configuration: UIContextMenuConfiguration
+    ) -> UITargetedPreview? {
+        if keepsButtonInScrollView { return nil }
+        return super.contextMenuInteraction(interaction, previewForDismissingMenuWithConfiguration: configuration)
+    }
+
     public override func contextMenuInteraction(_ interaction: UIContextMenuInteraction, willEndFor configuration: UIContextMenuConfiguration, animator: UIContextMenuInteractionAnimating?) {
+        super.contextMenuInteraction(interaction, willEndFor: configuration, animator: animator)
         sendMenuClose()
     }
 
